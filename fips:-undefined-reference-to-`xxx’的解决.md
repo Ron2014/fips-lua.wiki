@@ -176,3 +176,25 @@ endif()
 ```
 
 重新build，没有效果。发了 [issue](https://github.com/floooh/fips/issues/247) 给作者，目前只能暂时用if(UNIX)来做了。
+
+## 其他人的处理
+
+这里有两个开源项目做了类似的工作，值得参考。
+
+[原作者的](https://github.com/floooh/fips-lua)
+
+这里只是把lua编译成lib，没有走到链接这一步，所以没啥参考性。
+
+[原作者好基友的的](https://github.com/mgerhardy/fips-lua)
+
+注意这段
+
+```
+# Setup needed variables and libraries
+if (LUA_USE_POSIX)
+    # On POSIX Lua links to standard math library "m"
+    list(APPEND LIBS m)
+endif()
+```
+
+我觉得是破案了，为了linux平台的编译，需要用cmake添加编译参数。
