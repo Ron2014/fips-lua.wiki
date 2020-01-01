@@ -68,3 +68,27 @@ fips_begin_lib(lua-5.1.4-lib)
 ```
 
 注意这里的${warning}是ID，不是Level。然后编译通过。
+
+## fips_vs_disable_warnings 不会总是立即生效的
+
+这个问题去看 `macro(fips_vs_disable_warnings warnings)` 和四大模块的闭合函数实现就知道了
+
+1. fips_end_module
+2. fips_end_lib
+3. fips_end_sharelib
+4. fips_end_app
+
+fips_vs_disable_warnings 的工作紧紧是将参数 warnings 一个个拼接到名为 CurCompileFlags 的变量尾部。
+
+fips_end_xxx 才真正使得 CurCompileFlags 变量在 CMAKE_C_FLAGS 起作用，它的方式是调用 `macro(fips_vs_apply_options target)`
+
+所以面对 fips_begin_xxx/fips_end_xxx 闭环外的环境，想修改 CMAKE_C_FLAGS 参数得使用别的方式。
+
+比如对于 curl 这个项目，大部分开关是在 curl/CMakeLists.txt 中设置，然后在 curl/src/CMakeLists.txt 才建立可执行程序项目 curl，在 curl/lib/CMakeLists.txt 中建立库项目 libcurl。curl/CMakeLists.txt 又会执行一些编译模板函数来测试文件、符号是否存在，这时候就需要为编译忽略掉一些warning。
+
+```
+fips_vs_disable_warnings(4273)
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${CurCompileFlags}")
+```
+
+其中 warning C4273 在 /WX 环境下会阻碍 curl_cv_func_recv_test curl_cv_func_send_test 的编译测试。
