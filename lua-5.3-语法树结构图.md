@@ -1,3 +1,4 @@
+```c
 /* statlist -> { stat [';'] } */
 
 ##
@@ -72,3 +73,4 @@
 
 /* listfield -> exp */
 /* recfield -> (NAME | '['exp1']') = exp1 */
+```
