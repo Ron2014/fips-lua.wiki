@@ -37,7 +37,7 @@ OP_FORPREP,/*	A sBx	R(A)-=R(A+2); pc+=sBx				*/
 OP_TFORLOOP,/*	A sBx	if R(A+1) ~= nil then { R(A)=R(A+1); pc += sBx   }*/
 ```
 
-![](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-18_09-31-39.png)
+![参见 lopcodes.h 中的 enum](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-18_09-31-39.png)
 
 全部都是 iAsBx 类型，全部都有 pc += sBx 逻辑。而且 s 是 signed 的意思，即 sBx 可能为负数。跳转逻辑可能往前，也肯能往后。
 
@@ -49,13 +49,13 @@ OP_TFORLOOP,/*	A sBx	if R(A+1) ~= nil then { R(A)=R(A+1); pc += sBx   }*/
 
 这恐怕是最简单的实现方式。
 
-因为 DumpCode 插入了无效 OPCODE，那我们在逆向逻辑中去掉这些 OPCODE 就能保证 iAsBx 的相对偏移地址是正确的
+因为 DumpCode 插入了无效 OPCODE，那我们在逆向逻辑中去掉这些 OPCODE 就能保证 iAsBx 的相对偏移地址是正确的。
 
 * 有向图手动调整 sBx
 
-这个方法比较秀数据结构、算法知识。
+这个方法涉及数据结构、算法，比较秀。
 
-在 DumpCode 时，可以对 f->code 中的 iAsBx 指令建立有向图，把简单的 pc += sBx 变成 node->to 关系。
+在 DumpCode 时，可以对 f->code 中的 iAsBx 指令建立有向图，把简单的 pc += sBx 【程序计数器偏移关系】变成 node-to-node 【指令到指令关系】。
 
 ```c
 typedef struct node{
