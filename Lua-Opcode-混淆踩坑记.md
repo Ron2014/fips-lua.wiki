@@ -26,7 +26,7 @@
 
 问题出在插入无效数组后，对某些涉及到相对偏移地址跳转的指令产生影响，典型例子：OP_JMP。
 
-![左：插入前。右：插入后，导致JMP没有跳转到正确的指令地址上](http://m.qpic.cn/psc?/V10m6Auf3OQy2c/NA7c.P04lftfqRw.HyJC1VZLF1CBxUi1Hr4OH5*SU5tTGSWnfcLI08RyP1hZS*dyLdzJbKOn02kzb6foFMX1HQHi1LyZcD1DHrZo7ZTKFAk!/b&bo=YgRVAgAAAAARBwE!&rf=viewer_4)
+![左：插入前。右：插入后，导致JMP没有跳转到正确的指令地址上](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-17_21-28-38.png)
 
 这类指令主要有4个
 
@@ -36,6 +36,8 @@ OP_FORLOOP,/*	A sBx	R(A)+=R(A+2); if R(A) <?= R(A+1) then { pc+=sBx; R(A+3)=R(A)
 OP_FORPREP,/*	A sBx	R(A)-=R(A+2); pc+=sBx				*/
 OP_TFORLOOP,/*	A sBx	if R(A+1) ~= nil then { R(A)=R(A+1); pc += sBx   }*/
 ```
+
+![](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-18_09-31-39.png)
 
 全部都是 iAsBx 类型，全部都有 pc += sBx 逻辑。而且 s 是 signed 的意思，即 sBx 可能为负数。跳转逻辑可能往前，也肯能往后。
 
