@@ -59,9 +59,9 @@ OP_TFORLOOP,/*	A sBx	if R(A+1) ~= nil then { R(A)=R(A+1); pc += sBx   }*/
 
 ```c
 typedef struct node{
-int pos;  // 指令 code 在 f->code 中的索引
-Instruction *code;  // 指令内容
-struct node *to;  // 如果是 iAsBx 指令，它将跳转到的指令
+    int pos;  // 指令 code 在 f->code 中的索引
+    Instruction *code;  // 指令内容
+    struct node *to;  // 如果是 iAsBx 指令，它将跳转到的指令
 } node;
 ```
 
