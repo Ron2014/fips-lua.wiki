@@ -1,4 +1,4 @@
-# Lua Opcode 混淆踩坑记
+# Lua Opcode 混淆
 
 ## 目标
 
