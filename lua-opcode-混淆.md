@@ -101,8 +101,15 @@ PS. lua 虚拟机执行实际上分两种模式：
 其次，如果字节码文件没有混淆，那么读入到内存后也没有混淆（LoadCode没做任何事）。此时查看/修改内存、设置断点等调试/逆向工具又可以派上用场了。如此看来，需要做代码混淆的逻辑应该包括三部分：
 
 1. DumpCode
-2. LoadFile
-3. LoadCode
+2. LoadFile（文本文件）
+3. LoadCode（字节码文件）
+
+如上所说，lua 虚拟机只有两种执行模式，所以**只要 LoadFile & LoadCode 全都做了代码混淆，DumpCode 不做任何处理也没什么关系了！**
+
+所以我们未来的工作，应该是把精力放在这两部分：
+
+1. LoadFile
+2. LoadCode
 
 #### 不破坏 iAsBx 的插入无效 OPCODE 的方法
 
