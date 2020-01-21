@@ -260,7 +260,9 @@ static void PrintCode(const Proto* f)
 
 ### 2. 新增无用的 opcode / luac ---> 10%(....
 
-#### 2.1 opcode 6位表示，lua 5.3.5有47个opcode，即最多可生成17个无效 opcode
+#### 2.1 无效 opcode 的数量
+
+opcode 6位表示，lua 5.3.5有47个 opcode，即最多可生成(2^6-47=)17个无效 opcode
 
 #### 2.2 dump字节码文件时的代码混淆/DumpCode
 
