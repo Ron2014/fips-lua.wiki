@@ -314,3 +314,130 @@ static void PrintCode(const Proto* f)
     SETARG_B(ret, arg_B);
     SETARG_C(ret, arg_C);
 ```
+
+## BUG 收录
+
+### 内存释放的尺寸错误
+
+#### 症状
+
+这套代码一共编译了3个版本
+
+1. Windows RelWithDebInfo
+
+299个 lua 文件全部中正常加密。
+
+指令 `lua-compiler.exe -s -o output E:\city\designer\trunk\script\client`
+
+RelWithDebInfo 版本就是一个带有 Debug Info 的 Release 版（代码优化），没有什么指导性。
+
+2. Windows Debug
+
+弹窗提示错误：
+
+```c
+HEAP CORRUPTION DETECTED: after %hs block (#%d) at 0x%p.\n"
+                    "CRT detected that the application wrote to memory after end of heap buffer.\n
+
+即
+
+HEAP CORRUPTION DETECTED: after Normal block (#29754) at 0x0000021670D5E040.\n"
+                    "CRT detected that the application wrote to memory after end of heap buffer.\n
+```
+
+指令 `lua-compiler.exe -s -o output E:\city\designer\trunk\script\client`
+
+3. Ubuntu linux_d
+
+控制台提示错误：
+
+```bash
+corrupted size vs. prev_size
+$ echo $?
+134
+```
+
+指令 `./lua-compiler -s -o output /city/designer/trunk/script/client`
+
+#### 原因
+
+```c
+static void close_func (LexState *ls) {
+...
+  OP_OBFUSCATE_SOURCE(L, f->code, fs->pc, f->lineinfo);
+
+#ifndef OP_OBFUSCATE
+  luaM_reallocvector(L, f->code, f->sizecode, fs->pc, Instruction);
+  luaM_reallocvector(L, f->lineinfo, f->sizelineinfo, fs->pc, int);
+#endif
+
+  f->sizecode = f->sizelineinfo = fs->pc;
+...
+}
+```
+
+##### 这里要确定几个概念，以 f->code 为例：
+
+1. f->code
+
+* 这是 opcode 数组的首部
+
+2. f->sizecode
+
+* 这是 opcode 数组申请的单元数量，注意：此时它不是填满的，才会有后面的 luaM_reallocvector 操作。
+* 它其实是个 capacity 的概念。
+* sizeof(Instruction) * sizecode 就是 f->code 申请的有效内存长度
+
+3. fs->pc
+
+* 这是解析完一个作用域脚本（close_func）后对 opcode 的统计值。
+* 这个才是有效 opcode 的数量。
+* 正常情况下，此时一定满足 f->sizecode > fs->pc。所以 luaM_reallocvector 其实是个缩短内存的操作。
+
+同理，调试信息 f->lineinfo/f->sizelineinfo 也满足上面的解释。
+
+##### 回到混淆逻辑 OP_OBFUSCATE_SOURCE 的处理
+
+```c
+
+LUAI_FUNC void luaP_obfuscate(lua_State *L, Instruction **p_codelist, int *p_sizecode, int **p_lineinfo);
+
+/* obfuscate code when close_func */
+#if OP_OBFUSCATE
+#define OP_OBFUSCATE_SOURCE(L, code_list, sizecode, line_info) luaP_obfuscate(L, &code_list, &sizecode, &line_info)
+#else
+#define OP_OBFUSCATE_SOURCE(L, code_list, sizecode, line_info)
+#endif
+
+```
+
+1. p_codelist
+
+* 这就是我们要处理的原始 opcode 数组。
+
+2. p_sizecode
+
+* 有效 opcode 的长度。根据这个值计算要插入的无效 opcode 的数量。
+
+3. p_lineinfo
+
+* 可选项，同步处理。
+
+可以看到上面我们把 f->code, fs->pc 传了进去，对于混淆算法，是可以正常执行的。
+
+但是对于内存的回收就棘手了，因为我们并不知道 f->code 对应的有效内存单元（capacity）有多少。所以，在 OP_OBFUSCATE_SOURCE 中尝试 free/realloc f->code 都是不切实际的。**除非在此之前已经保证了内存对齐（即 p_codelist 的可用单元数量就是 p_sizecode）**：
+
+
+```c
+static void close_func (LexState *ls) {
+...
+  luaM_reallocvector(L, f->code, f->sizecode, fs->pc, Instruction);
+  luaM_reallocvector(L, f->lineinfo, f->sizelineinfo, fs->pc, int);
+  
+  OP_OBFUSCATE_SOURCE(L, f->code, fs->pc, f->lineinfo);
+  f->sizecode = f->sizelineinfo = fs->pc;
+...
+}
+```
+
+当然你可以在 OP_OBFUSCATE_SOURCE 中 luaM_newvector 申请新的内存空间，在外面释放掉原始的内存，将混淆算法与内存管理分离。
