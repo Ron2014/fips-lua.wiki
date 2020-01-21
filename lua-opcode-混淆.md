@@ -134,6 +134,126 @@ lua 语法分析实际上是 【文件 -> 字符串 -> OPCODE】的过程，严�
 
 **与修改 DumpCode 的方法相辅相成。**
 
+## Fake opcode 生成方法
+
+首先从 OpCode 枚举定义来看，iABC 格式的指令是最多的，所以我们的 OP_NOP_X 也要定义成这个格式。
+
+```c
+LUAI_DDEF const lu_byte luaP_opmodes[NUM_OPCODES] = {
+/*       T  A    B       C     mode		   opcode	*/
+ opmode(0, 1, OpArgR, OpArgN, iABC),		/* OP_MOVE */
+ opmode(0, 1, OpArgK, OpArgN, iABx),		/* OP_LOADK */
+ opmode(0, 1, OpArgN, OpArgN, iABx),		/* OP_LOADKX */
+ opmode(0, 1, OpArgU, OpArgU, iABC),		/* OP_LOADBOOL */
+ opmode(0, 1, OpArgU, OpArgN, iABC),		/* OP_LOADNIL */
+ opmode(0, 1, OpArgU, OpArgN, iABC),		/* OP_GETUPVAL */
+ opmode(0, 1, OpArgU, OpArgK, iABC),		/* OP_GETTABUP */
+ opmode(0, 1, OpArgR, OpArgK, iABC),		/* OP_GETTABLE */
+ opmode(0, 0, OpArgK, OpArgK, iABC),		/* OP_SETTABUP */
+ opmode(0, 0, OpArgU, OpArgN, iABC),		/* OP_SETUPVAL */
+ opmode(0, 0, OpArgK, OpArgK, iABC),		/* OP_SETTABLE */
+ opmode(0, 1, OpArgU, OpArgU, iABC),		/* OP_NEWTABLE */
+ opmode(0, 1, OpArgR, OpArgK, iABC),		/* OP_SELF */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_ADD */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_SUB */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_MUL */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_MOD */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_POW */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_DIV */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_IDIV */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_BAND */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_BOR */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_BXOR */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_SHL */
+ opmode(0, 1, OpArgK, OpArgK, iABC),		/* OP_SHR */
+ opmode(0, 1, OpArgR, OpArgN, iABC),		/* OP_UNM */
+ opmode(0, 1, OpArgR, OpArgN, iABC),		/* OP_BNOT */
+ opmode(0, 1, OpArgR, OpArgN, iABC),		/* OP_NOT */
+ opmode(0, 1, OpArgR, OpArgN, iABC),		/* OP_LEN */
+ opmode(0, 1, OpArgR, OpArgR, iABC),		/* OP_CONCAT */
+ opmode(0, 0, OpArgR, OpArgN, iAsBx),		/* OP_JMP */
+ opmode(1, 0, OpArgK, OpArgK, iABC),		/* OP_EQ */
+ opmode(1, 0, OpArgK, OpArgK, iABC),		/* OP_LT */
+ opmode(1, 0, OpArgK, OpArgK, iABC),		/* OP_LE */
+ opmode(1, 0, OpArgN, OpArgU, iABC),		/* OP_TEST */
+ opmode(1, 1, OpArgR, OpArgU, iABC),		/* OP_TESTSET */
+ opmode(0, 1, OpArgU, OpArgU, iABC),		/* OP_CALL */
+ opmode(0, 1, OpArgU, OpArgU, iABC),		/* OP_TAILCALL */
+ opmode(0, 0, OpArgU, OpArgN, iABC),		/* OP_RETURN */
+ opmode(0, 1, OpArgR, OpArgN, iAsBx),		/* OP_FORLOOP */
+ opmode(0, 1, OpArgR, OpArgN, iAsBx),		/* OP_FORPREP */
+ opmode(0, 0, OpArgN, OpArgU, iABC),		/* OP_TFORCALL */
+ opmode(0, 1, OpArgR, OpArgN, iAsBx),		/* OP_TFORLOOP */
+ opmode(0, 0, OpArgU, OpArgU, iABC),		/* OP_SETLIST */
+ opmode(0, 1, OpArgU, OpArgN, iABx),		/* OP_CLOSURE */
+ opmode(0, 1, OpArgU, OpArgN, iABC),		/* OP_VARARG */
+ opmode(0, 0, OpArgU, OpArgU, iAx),			/* OP_EXTRAARG */
+};
+```
+
+接下来就是参数 A B C 的设置了，为了确定其随机范围，我们需要对 lua 字节码文件做个统计，指令如下
+
+```bash
+$ ./lua-compiler -o output <input>
+$ ./lua-compiler -l -l output | grep ARGS > log
+$ cat log | awk '{print $2}' | awk -F':' '{print $2}' | sort -nr | uniq -c > loga
+$ cat log | awk '{print $3}' | awk -F':' '{print $2}' | sort -nr | uniq -c > logb
+$ cat log | awk '{print $4}' | awk -F':' '{print $2}' | sort -nr | uniq -c > logc
+```
+
+这样我们得到三个参数频率统计文件 loga logb logc，将他们贴入 Excel 绘制散点图
+
+PS. 上面的 ARGS 是我特意加的，写在 luac.c 中
+
+```c
+static void PrintCode(const Proto* f)
+{
+ const Instruction* code=f->code;
+ int pc,n=f->sizecode;
+ for (pc=0; pc<n; pc++)
+ {
+  Instruction i=code[pc];
+  OpCode o=GET_OPCODE(i);
+  int a=GETARG_A(i);
+  int b=GETARG_B(i);
+  int c=GETARG_C(i);
+  int ax=GETARG_Ax(i);
+  int bx=GETARG_Bx(i);
+  int sbx=GETARG_sBx(i);
+  int line=getfuncline(f,pc);
+  printf("ARGS\ta:%d\tb:%d\tc:%d",a,b,c);
+  printf("\t%d\t",pc+1);
+  ...
+```
+
+![左->右：argA/argB/argC的数值分布](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-21_13-08-25.png)
+
+根据图中信息，差不多能得到随机范围了
+
+```c
+    Instruction ret;
+    ...
+    // for more close to opcode
+    // iABC is general
+    int arg_A, arg_B, arg_C;
+    arg_A = rand()%30;  // 0~29
+    arg_A &= MAXARG_A;
+
+    arg_B = rand()%20;  // 0~19
+    if (rand()%9==0)    // 255~300
+        arg_B = 255 + rand()%45;
+    arg_B &= MAXARG_B;
+
+    arg_C = rand()%25;  // 0~24
+    if (rand()%6==0)    // 255~300
+        arg_B = 255 + rand()%45;
+    arg_C &= MAXARG_C;
+
+    SETARG_A(ret, arg_A);
+    SETARG_B(ret, arg_B);
+    SETARG_C(ret, arg_C);
+```
+
 ## 总结
 
 ### 1. 乱序 opcode
