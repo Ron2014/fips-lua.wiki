@@ -288,6 +288,7 @@ static void PrintCode(const Proto* f)
 ```
 
 ![左->右：argA/argB/argC的数值分布](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-21_13-08-25.png)
+左->右：argA/argB/argC在300个lua文件中的数值分布
 
 根据图中信息，差不多能得到随机范围了
 
