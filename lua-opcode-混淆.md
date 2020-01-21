@@ -2,9 +2,70 @@
 
 ## 目标
 
-1. Opcode 相关静态数据乱序
-2. 创建10%的自定义无效OPCODE（OP_NOP_X）
-3. 向字节码文件插入10%自定义无效OPCODE
+```
+1. 新增【无用的 opcode / nop】
+
+	1.1. nop 数量 = 17
+		opcode 6位表示，lua 5.3.5有47个opcode，2^6-47 = 17
+
+	1.2. nop 隐蔽性
+		nop 要足够像 opcode 才行，这样混入时不易被识别出来
+		参数 A B C 的数值分布
+
+2. 按比例插入 nop / 代码混淆 / obfuscate
+
+	2.1 比例控制/档位
+		f->code 数组长度 f->pc
+		为了简化运算，提高效率，尽量使用位运算计算比例 【 f->pc>>n 】，n 值与比例关系如下：
+		1----------50%
+		2----------25%
+		3----------12.5%
+		4----------6.25%
+		5----------3.125%
+		前3个档位就够用了。		
+
+	2.2. dump【字节码文件/bytecode】时的代码混淆 / DumpCode
+		* 对proto，生成新的 f->code 数组
+			该函数需封装，复用于 2. 和 3.
+		* 相对偏移地址的处理（ iAsBx 指令 ）
+			OP_JMP/OP_FORLOOP/OP_FORPREP/OP_TFORLOOP
+
+	2.3. 【语法解析 / parser】 时的代码混淆 / luaL_loadfile
+		close_func 时 proto 已成型，此时做混淆
+		* 内存访问越界的BUG
+			合并（链表/nop+数组/opcode）算法
+
+	2.4. bytecode 加载时的代码混淆 / LoadCode
+		也可以实现一个反向工具（去nop）用于调试
+
+3. 乱序 opcode
+	
+	3.1 相关变量/文件：
+	* luaP_opnames/lopcodes.c
+	* luaP_opmodes/lopcodes.c
+	* OpCode/lopcodes.h
+	
+4. 加密字符串/性能..
+
+	4.1. 花指令
+		* 看似有用的操作码，但是程序计数器执行不到
+		* 参考 C/汇编 代码混淆方案
+
+	4.2. 【方案A】 位运算异或 + key生成（上下文+类机制）
+		key生成以保证每个字符串加密都是独立的
+
+	4.3. 【方案B】 openssl API
+		evp.h 加密库（AES/IDEA/RC4/BLOWFISH...）
+		确切地说，这是个武器库...用起来后，工作主要内容在于对于武器威力的测试了：
+		Unit Test——不同算法的性能对比
+
+	4.4. string.dump 的处理
+		防破解
+
+5. luac的格式【bytecode】
+	
+	5.1. 文件头格式
+```
 
 ## 实现方式
 
@@ -253,53 +314,3 @@ static void PrintCode(const Proto* f)
     SETARG_B(ret, arg_B);
     SETARG_C(ret, arg_C);
 ```
-
-## 总结
-
-### 1. 乱序 opcode
-
-### 2. 新增无用的 opcode / luac ---> 10%(....
-
-#### 2.1 无效 opcode 的数量
-
-opcode 6位表示，lua 5.3.5有47个 opcode，即最多可生成(2^6-47=)17个无效 opcode
-
-#### 2.2 dump字节码文件时的代码混淆/DumpCode
-
-* 对proto，生成新的 f->code 数组
-    
-    该函数需封装，复用于 2. 和 3.
-
-* 相对偏移地址的处理（ iAsBx 指令 ）
-
-    OP_JMP/OP_FORLOOP/OP_FORPREP/OP_TFORLOOP
-
-#### 2.3 语法解析时的代码混淆/luaL_loadfile
-
-close_func 时 proto 已成型，此时做混淆
-
-* 内存访问越界的BUG
-
-    合并（链表/nop + 数组/opcode）算法
-
-#### 2.4 字节码文件加载时的代码混淆/LoadCode
-
-### 3. 加密字符串/性能..
-
-#### 3.1 花指令
-
-* 看似有用的操作码，但是程序计数器执行不到
-
-* 参考 C/汇编 代码混淆方案
-
-#### 3.2 位运算异或 + key生成（上下文+类机制）
-
-key生成以保证每个字符串加密都是独立的
-
-#### 3.3 openssl API
-
-evp加密库（AES/IDEA/RC4/BLOWFISH...）
-
-### 4. luac的格式(dump)
-
-#### 4.1 文件头处理
