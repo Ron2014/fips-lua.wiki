@@ -276,7 +276,11 @@ opcode 6位表示，lua 5.3.5有47个 opcode，即最多可生成(2^6-47=)17个�
 
 #### 2.3 语法解析时的代码混淆/luaL_loadfile
 
-close_func时proto已成型，此时做混淆
+close_func 时 proto 已成型，此时做混淆
+
+* 内存访问越界的BUG
+
+    合并（链表/nop + 数组/opcode）算法
 
 #### 2.4 字节码文件加载时的代码混淆/LoadCode
 
