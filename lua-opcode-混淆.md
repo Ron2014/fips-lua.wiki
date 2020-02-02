@@ -95,6 +95,8 @@
 
 ![左：插入前。右：插入后，导致JMP没有跳转到正确的指令地址上](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-17_21-28-38.png)
 
+左：插入前。右：插入后，导致JMP没有跳转到正确的指令地址上
+
 这类指令主要有4个
 
 ```c
@@ -105,6 +107,8 @@ OP_TFORLOOP,/*	A sBx	if R(A+1) ~= nil then { R(A)=R(A+1); pc += sBx   }*/
 ```
 
 ![参见 lopcodes.h 中的 enum](https://raw.githubusercontent.com/Ron2014/fips-lua/master/images/Snipaste_2020-01-18_09-31-39.png)
+
+参见 lopcodes.h 中的 enum
 
 全部都是 iAsBx 类型，全部都有 pc += sBx 逻辑。而且 s 是 signed 的意思，即 sBx 可能为负数。跳转逻辑可能往前，也肯能往后。
 
