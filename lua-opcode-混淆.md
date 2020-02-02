@@ -184,7 +184,7 @@ PS. lua 虚拟机执行实际上分两种模式：
 
 #### 不破坏 iAsBx 的插入无效 OPCODE 的方法
 
-##### 直接从脚本的文本文件插入无效 OPCODE
+##### 尝试3. 直接从脚本的文本文件插入无效 OPCODE
 
 自定义内容：
 
@@ -203,9 +203,9 @@ lua 语法分析实际上是 【文件 -> 字符串 -> OPCODE】的过程，严�
 
 该功能实现后，lua 虚拟机加载文本文件之后，也能在内存中处于混淆状态。
 
-不好的地方是，从脚本层到源码层，改动量较大，人力成本高。
-
 **与修改 DumpCode 的方法相辅相成。**
+
+它的缺点是，从脚本层到源码层，改动量较大，人力成本高。
 
 ## NOP/Fake opcode 生成方法
 
@@ -330,7 +330,7 @@ static void PrintCode(const Proto* f)
 
 ## BUG 收录
 
-### 内存释放的尺寸错误
+### BUG1. 内存释放的尺寸错误
 
 #### 症状
 
@@ -454,3 +454,51 @@ static void close_func (LexState *ls) {
 ```
 
 当然你可以在 OP_OBFUSCATE_SOURCE 中 luaM_newvector 申请新的内存空间，在外面释放掉原始的内存，将混淆算法与内存管理分离。
+
+### BUG2. 内存访问越界
+
+问题出在数据拼接算法上
+
+```c
+    // fill the new code list
+    p = extra_head;         // pos for extra_list
+    pos = codecount;        // pos for origi_list (f->code)
+    newpos = newcount;
+
+    while(newpos--){
+      if (p && (p->pos >= newpos || pos == 0))  {
+        (*p_codelist)[newpos] = p->code;
+        p->pos = newpos;
+
+        if (p_lineinfo)
+          (*p_lineinfo)[newpos] = lastline;
+          
+        p = p->next;
+      } else {
+        pos--;
+        (*p_codelist)[newpos] = code_list[pos];
+        origi_list[pos].pos = newpos;
+
+        if (p_lineinfo) {
+          lastline = lineinfo[pos];
+          (*p_lineinfo)[newpos] = lastline;
+        }
+      }
+    }
+```
+
+NOP 指令的内容和插入位置是随机的，保存在 extra_head 为首的链表中。
+
+code_list 指针指向原始的指令数组
+
+p_codelist 此时申请了足以容下 NOP指令+原始指令 的空间。
+
+现在的工作是利用这个 while 循环，将链表 extra_head 和 数组 code_list 的内容填入 p_codelist 中。
+
+出错的代码出现在 if 的判断上，缺少了 pos==0 的临界情况。
+
+```c
+if (p && (p->pos >= newpos))  {
+```
+
+这种情况出现在，随机出两个需要插入到 0 位的 NOP 指令。那么，在填入 p_codelist时，code_list 肯定会比 extra_head 优先用完，此时 pos=0, newpos=1; 在下一轮 while 循环时，extra_head 的 pos 均为0，则会读出 code_list[-1] 的值赋值给 p_codelist，extra_head 最后的元素也会遗失掉。
