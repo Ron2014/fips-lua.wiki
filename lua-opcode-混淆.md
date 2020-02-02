@@ -69,17 +69,23 @@
 
 ## 实现方式
 
-1. python脚本实现
+1. 新增【无用的 opcode / nop】：python脚本实现
 
 相关文件包括 lopcodes.h lopcodes.c。一共有 enum name mode 三个数据结构（列表）。
 
-2. python脚本实现
-
-同上
-
-3. 修改源码 DumpCode 接口
+2. 按比例插入 nop / 代码混淆 / obfuscate：修改源码 DumpCode/LoadCode/LoadFile 接口
 
 复制 f->code 生成更长的 Instruction 数组，向其中插入无效 OPCODE。
+
+比例值可以通过 python 脚本指定。
+
+3. 乱序 opcode：python脚本实现
+
+4. 加密字符串/性能：修改源码 DumpString/LoadString 接口
+
+运行时，内存中字符串如需加密，要考虑性能问题。
+
+5. luac的格式【bytecode】：DumpHeader/checkHeader 找突破口
 
 ## 难题
 
@@ -195,7 +201,7 @@ lua 语法分析实际上是 【文件 -> 字符串 -> OPCODE】的过程，严�
 
 **与修改 DumpCode 的方法相辅相成。**
 
-## Fake opcode 生成方法
+## NOP/Fake opcode 生成方法
 
 首先从 OpCode 枚举定义来看，iABC 格式的指令是最多的，所以我们的 OP_NOP_X 也要定义成这个格式。
 
